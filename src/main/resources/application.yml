@@ -1,0 +1,69 @@
+server:
+  port: 28019
+
+spring:
+  application:
+    name: tomatomall-backend
+  datasource:
+    name: tomatomall-datasource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/tomatomall_db?useUnicode=true&serverTimezone=Asia/Shanghai&characterEncoding=utf8&autoReconnect=true&useSSL=false&allowMultiQueries=true
+    username: root
+    password: ${MYSQL_PASSWORD:123456}
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 15
+      auto-commit: true
+      idle-timeout: 30000
+      pool-name: tomatomall-hikari
+      max-lifetime: 600000
+      connection-timeout: 30000
+      connection-test-query: SELECT 1
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    database: 0
+    timeout: 3000ms
+
+mybatis:
+  mapper-locations: classpath:mapper/*Mapper.xml
+  type-aliases-package: com.tomatomall.entity
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV:127.0.0.1:9876}
+  producer:
+    group: tomatomall-order-producer-group
+    send-message-timeout: 3000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,cacheStats
+  endpoint:
+    health:
+      show-details: when_authorized
+
+tomatomall:
+  jwt:
+    secret: ${JWT_SECRET:TomatomallJwtSecretKeyForHS256SigningMustBeAtLeast32BytesLong2026!}
+    access-token-expire-seconds: 1800
+    refresh-token-expire-seconds: 604800
+  cache:
+    l1-max-size: 1000
+    l1-expire-seconds: 300
+    l2-base-expire-seconds: 1800
+    l2-random-jitter-seconds: 300
+    l2-null-expire-seconds: 120
+    lock-expire-seconds: 10
+    invalidate-topic: tomatomall:cache:invalidate
+  order:
+    mq-enabled: true
+    timeout-topic: tomatomall-order-timeout-topic
+    timeout-consumer-group: tomatomall-order-timeout-consumer-group
+    # RocketMQ 4.x 延迟级别: 1=1s 2=5s 3=10s 4=30s 5=1m ... 14=10m 15=20m 16=30m (本地验证可改为 4)
+    timeout-delay-level: 15
+    timeout-minutes: 15
+    compensation-interval-ms: 300000
+    timeout-scan-batch-size: 100
+    lock-lease-seconds: 15

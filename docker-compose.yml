@@ -1,0 +1,79 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: tomatomall-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_PASSWORD:-123456}"
+      MYSQL_DATABASE: "tomatomall_db"
+      TZ: "Asia/Shanghai"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    volumes:
+      - tomatomall-mysql-data:/var/lib/mysql
+      - ./src/main/resources/sql/tomatomall_schema.sql:/docker-entrypoint-initdb.d/01_tomatomall_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tomatomall-net
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: tomatomall-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - tomatomall-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - tomatomall-net
+
+  rmqnamesrv:
+    image: apache/rocketmq:4.9.7
+    container_name: tomatomall-rmqnamesrv
+    ports:
+      - "9876:9876"
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+    networks:
+      - tomatomall-net
+
+  rmqbroker:
+    image: apache/rocketmq:4.9.7
+    container_name: tomatomall-rmqbroker
+    depends_on:
+      - rmqnamesrv
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+      - "10912:10912"
+    environment:
+      NAMESRV_ADDR: "rmqnamesrv:9876"
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+    volumes:
+      - ./docker/rocketmq/broker.conf:/home/rocketmq/rocketmq-4.9.7/conf/broker.conf:ro
+    command: sh mqbroker -n rmqnamesrv:9876 -c /home/rocketmq/rocketmq-4.9.7/conf/broker.conf
+    networks:
+      - tomatomall-net
+
+volumes:
+  tomatomall-mysql-data:
+  tomatomall-redis-data:
+
+networks:
+  tomatomall-net:
+    driver: bridge
